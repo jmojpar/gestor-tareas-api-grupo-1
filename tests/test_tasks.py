@@ -100,17 +100,55 @@ def test_listar_tareas_con_datos(client):
 
 
 # ---------------------------------------------------------------------------
-# TODO: casos de error — pendientes de implementar
+# Casos de error
 # ---------------------------------------------------------------------------
 
-# def test_crear_tarea_titulo_vacio(client):
-#     # Debería devolver 422 cuando el título está vacío o tiene menos de 3 caracteres
-#     pass
+def test_crear_tarea_titulo_vacio(client):
+    # Título vacío: la validación min_length=3 debe rechazarlo con 422
+    response = client.post("/tasks/", json={"title": ""})
+    assert response.status_code == 422
 
-# def test_obtener_tarea_no_encontrada(client):
-#     # Debería devolver 404 cuando el id no existe
-#     pass
 
-# def test_actualizar_tarea_completada(client):
-#     # Debería devolver 400 cuando se intenta modificar una tarea con estado "done"
-#     pass
+def test_crear_tarea_titulo_demasiado_corto(client):
+    # Título de menos de 3 caracteres: también debe devolver 422
+    response = client.post("/tasks/", json={"title": "ab"})
+    assert response.status_code == 422
+
+
+def test_obtener_tarea_no_encontrada(client):
+    # GET /tasks/{id} con id inexistente debe devolver 404 con el detalle esperado
+    response = client.get("/tasks/9999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Task not found"
+
+
+def test_actualizar_tarea_no_encontrada(client):
+    # PATCH /tasks/{id} con id inexistente debe devolver 404
+    response = client.patch("/tasks/9999", json={"title": "Nuevo título"})
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Task not found"
+
+
+def test_eliminar_tarea_no_encontrada(client):
+    # DELETE /tasks/{id} con id inexistente debe devolver 404
+    response = client.delete("/tasks/9999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Task not found"
+
+
+def test_actualizar_tarea_completada(client):
+    # Crear una tarea y marcarla como "done"; un PATCH posterior debe devolver 400
+    create_resp = client.post(
+        "/tasks/",
+        json={"title": "Tarea a completar", "status": "done"},
+    )
+    assert create_resp.status_code == 201
+    task_id = create_resp.json()["id"]
+
+    response = client.patch(f"/tasks/{task_id}", json={"title": "Nuevo título"})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Cannot update a completed task"
