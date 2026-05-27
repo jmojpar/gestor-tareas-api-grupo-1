@@ -78,3 +78,26 @@ def test_update_done_task_status_change_blocked(client):
 
     assert resp.status_code == 400
     assert resp.json()["detail"] == "Cannot update a completed task"
+
+
+def test_delete_all_tasks_clears_database(client):
+    """Verifica que DELETE /tasks/ elimina todas las tareas existentes."""
+    _create_task(client, title="Task 1")
+    _create_task(client, title="Task 2")
+    _create_task(client, title="Task 3")
+
+    resp = client.delete("/tasks/")
+
+    assert resp.status_code == 204
+    assert client.get("/tasks/").json() == []
+
+
+def test_delete_all_tasks_previously_existing_returns_404(client):
+    """Verifica que tras DELETE /tasks/ un GET por id devuelve 404."""
+    task = _create_task(client)
+
+    client.delete("/tasks/")
+
+    resp = client.get(f"/tasks/{task['id']}")
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Task not found"
