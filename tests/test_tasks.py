@@ -78,3 +78,59 @@ def test_update_done_task_status_change_blocked(client):
 
     assert resp.status_code == 400
     assert resp.json()["detail"] == "Cannot update a completed task"
+
+
+# ── Tests del campo prioridad ──────────────────────────────────────────
+
+
+def test_create_task_default_priority(client):
+    """La prioridad por defecto debe ser 'medium'."""
+    task = _create_task(client)
+    assert task["priority"] == "medium"
+
+
+def test_create_task_explicit_priority(client):
+    """Se puede crear una tarea con prioridad explícita."""
+    for prio in ("low", "medium", "high"):
+        task = _create_task(client, priority=prio)
+        assert task["priority"] == prio
+
+
+def test_create_task_invalid_priority(client):
+    """Enviar una prioridad no válida devuelve 422."""
+    resp = client.post("/tasks/", json={"title": "Bad prio", "priority": "urgent"})
+    assert resp.status_code == 422
+
+
+def test_update_task_priority(client):
+    """Se puede actualizar la prioridad de una tarea pendiente."""
+    task = _create_task(client)
+    resp = client.patch(f"/tasks/{task['id']}", json={"priority": "high"})
+    assert resp.status_code == 200
+    assert resp.json()["priority"] == "high"
+
+
+def test_update_task_invalid_priority(client):
+    """Actualizar con prioridad no válida devuelve 422."""
+    task = _create_task(client)
+    resp = client.patch(f"/tasks/{task['id']}", json={"priority": "critical"})
+    assert resp.status_code == 422
+
+
+def test_list_tasks_filter_by_priority(client):
+    """El filtro ?priority= devuelve solo las tareas con esa prioridad."""
+    _create_task(client, priority="low")
+    _create_task(client, priority="high")
+    _create_task(client, priority="high")
+
+    resp = client.get("/tasks/", params={"priority": "high"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert len(data) == 2
+    assert all(t["priority"] == "high" for t in data)
+
+
+def test_list_tasks_filter_invalid_priority(client):
+    """Filtrar con prioridad no válida devuelve 422."""
+    resp = client.get("/tasks/", params={"priority": "urgent"})
+    assert resp.status_code == 422
