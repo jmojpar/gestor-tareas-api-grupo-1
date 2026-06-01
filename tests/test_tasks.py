@@ -1,0 +1,119 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from aplicacion.base_de_datos import Base, get_db
+from aplicacion.principal import app
+
+SQLALCHEMY_DATABASE_URL = "sqlite:///./test_tareas.db"
+
+engine = create_engine(
+    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
+)
+TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+@pytest.fixture(autouse=True)
+def setup_database():
+    Base.metadata.create_all(bind=engine)
+    yield
+    Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture()
+def client():
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def _create_task(client, **kwargs):
+    payload = {"title": "Test task", **kwargs}
+    resp = client.post("/tasks/", json=payload)
+    assert resp.status_code == 201
+    return resp.json()
+
+
+# ---------- Regresión: inmutabilidad de tareas completadas ----------
+
+
+def test_update_done_task_returns_400(client):
+    """Una tarea completada no puede modificarse (regresión del bug payload.status)."""
+    task = _create_task(client, status="done")
+
+    resp = client.patch(f"/tasks/{task['id']}", json={"title": "New title"})
+
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Cannot update a completed task"
+
+
+def test_update_done_task_status_change_blocked(client):
+    """No se permite revertir el estado de una tarea completada."""
+    task = _create_task(client, status="done")
+
+    resp = client.patch(f"/tasks/{task['id']}", json={"status": "pending"})
+
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Cannot update a completed task"
+
+
+def test_update_pending_task_succeeds(client):
+    """Una tarea pendiente puede actualizarse sin problema."""
+    task = _create_task(client)
+
+    resp = client.patch(f"/tasks/{task['id']}", json={"title": "Updated"})
+
+    assert resp.status_code == 200
+    assert resp.json()["title"] == "Updated"
+
+
+def test_update_in_progress_task_to_done_succeeds(client):
+    """Se puede marcar una tarea in_progress como done (regresión del bug payload.status)."""
+    task = _create_task(client, status="in_progress")
+
+    resp = client.patch(f"/tasks/{task['id']}", json={"status": "done"})
+
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "done"
+
+
+# ---------- Regresión: validación de longitud mínima del título ----------
+
+
+def test_create_task_with_empty_title_returns_422(client):
+    """No se permite crear tareas con título vacío."""
+    resp = client.post("/tasks/", json={"title": ""})
+
+    assert resp.status_code == 422
+
+
+def test_create_task_with_short_title_returns_422(client):
+    """No se permite crear tareas con título menor a 3 caracteres."""
+    resp = client.post("/tasks/", json={"title": "ab"})
+
+    assert resp.status_code == 422
+
+
+def test_update_task_with_short_title_returns_422(client):
+    """No se permite actualizar una tarea con título menor a 3 caracteres."""
+    task = _create_task(client)
+
+    resp = client.patch(f"/tasks/{task['id']}", json={"title": "ab"})
+
+    assert resp.status_code == 422
+
+
+def test_create_task_with_valid_title_succeeds(client):
+    """Títulos con 3+ caracteres son aceptados."""
+    resp = client.post("/tasks/", json={"title": "abc"})
+
+    assert resp.status_code == 201
+    assert resp.json()["title"] == "abc"
