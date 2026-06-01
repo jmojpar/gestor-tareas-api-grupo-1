@@ -80,6 +80,41 @@ def test_update_done_task_status_change_blocked(client):
     assert resp.json()["detail"] == "Cannot update a completed task"
 
 
+# ---------- Tests del campo categoria ----------
+
+
+def test_create_task_with_categoria(client):
+    task = _create_task(client, categoria="urgente")
+
+    assert task["categoria"] == "urgente"
+
+
+def test_create_task_without_categoria(client):
+    task = _create_task(client)
+
+    assert task["categoria"] is None
+
+
+def test_update_categoria(client):
+    task = _create_task(client)
+
+    resp = client.patch(f"/tasks/{task['id']}", json={"categoria": "trabajo"})
+
+    assert resp.status_code == 200
+    assert resp.json()["categoria"] == "trabajo"
+
+
+def test_list_tasks_shows_categoria(client):
+    _create_task(client, categoria="personal")
+    _create_task(client, categoria="trabajo")
+
+    resp = client.get("/tasks/")
+
+    assert resp.status_code == 200
+    categorias = [t["categoria"] for t in resp.json()]
+    assert categorias == ["personal", "trabajo"]
+
+
 # ── Tests del campo prioridad ──────────────────────────────────────────
 
 
