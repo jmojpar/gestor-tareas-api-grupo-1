@@ -41,6 +41,11 @@ def create_task(payload: TaskCreate, db: Session = Depends(get_db)):
 # Actualiza parcialmente una tarea; solo modifica los campos enviados en el cuerpo
 @router.patch("/{task_id}", response_model=TaskResponse)
 def update_task(task_id: int, payload: TaskUpdate, db: Session = Depends(get_db)):
+    """Actualiza parcialmente una tarea existente.
+
+    Devuelve 404 si la tarea no existe, 400 si está en estado 'done' y
+    422 si el título proporcionado tiene menos de 3 caracteres.
+    """
     task = db.query(Task).filter(Task.id == task_id).first()
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")

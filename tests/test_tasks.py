@@ -78,3 +78,17 @@ def test_update_done_task_status_change_blocked(client):
 
     assert resp.status_code == 400
     assert resp.json()["detail"] == "Cannot update a completed task"
+
+
+def test_update_task_short_title_returns_422(client):
+    """Actualizar con título de menos de 3 caracteres devuelve 422."""
+    task = _create_task(client)
+
+    resp = client.patch(f"/tasks/{task['id']}", json={"title": "ab"})
+
+    assert resp.status_code == 422
+    body = resp.json()
+    assert any(
+        "at least 3 characters" in err["msg"]
+        for err in body["detail"]
+    )
