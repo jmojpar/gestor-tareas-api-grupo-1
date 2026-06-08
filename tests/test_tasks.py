@@ -113,3 +113,28 @@ def test_list_tasks_shows_categoria(client):
     assert resp.status_code == 200
     categorias = [t["categoria"] for t in resp.json()]
     assert categorias == ["personal", "trabajo"]
+
+
+# ---------- Tests del parámetro limit ----------
+
+
+def test_list_tasks_with_limit(client):
+    _create_task(client, title="Task 1")
+    _create_task(client, title="Task 2")
+    _create_task(client, title="Task 3")
+
+    resp = client.get("/tasks/", params={"limit": 2})
+
+    assert resp.status_code == 200
+    assert len(resp.json()) == 2
+
+
+def test_list_tasks_without_limit_returns_all(client):
+    _create_task(client, title="Task 1")
+    _create_task(client, title="Task 2")
+    _create_task(client, title="Task 3")
+
+    resp = client.get("/tasks/")
+
+    assert resp.status_code == 200
+    assert len(resp.json()) == 3
