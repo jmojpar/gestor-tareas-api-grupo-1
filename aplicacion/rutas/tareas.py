@@ -64,3 +64,36 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
     db.delete(task)
     db.commit()
+
+
+# Marca una tarea como completada (done) sin necesidad de enviar el body completo
+@router.patch("/{task_id}/complete", response_model=TaskResponse)
+def complete_task(task_id: int, db: Session = Depends(get_db)):
+    """Marca una tarea como completada estableciendo su estado a done.
+
+    Args:
+        task_id: Identificador de la tarea a completar.
+        db: Sesión de base de datos inyectada por FastAPI.
+
+    Returns:
+        La tarea actualizada con estado done.
+
+    Raises:
+        HTTPException: 404 si la tarea no existe.
+        HTTPException: 400 si la tarea ya está completada.
+    """
+    task = db.query(Task).filter(Task.id == task_id).first()
+    if not task:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tarea no encontrada",
+        )
+    if task.status == TaskStatus.done:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La tarea ya está completada",
+        )
+    task.status = TaskStatus.done
+    db.commit()
+    db.refresh(task)
+    return task
