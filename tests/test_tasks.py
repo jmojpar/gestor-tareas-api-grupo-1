@@ -115,6 +115,7 @@ def test_list_tasks_shows_categoria(client):
     assert categorias == ["personal", "trabajo"]
 
 
-def test_create_task_returns_201():
+def test_create_task_returns_201(client):
     response = client.post("/tasks/", json={"title": "Test"})
     assert response.status_code == 201
+
