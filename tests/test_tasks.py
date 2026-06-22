@@ -113,3 +113,23 @@ def test_list_tasks_shows_categoria(client):
     assert resp.status_code == 200
     categorias = [t["categoria"] for t in resp.json()]
     assert categorias == ["personal", "trabajo"]
+
+
+# ---------- Tests del endpoint /tasks/count ----------
+
+
+def test_count_tasks_returns_200(client):
+    resp = client.get("/tasks/count")
+
+    assert resp.status_code == 200
+    assert resp.json() == {"count": 0}
+
+
+def test_count_tasks_increases_after_create(client):
+    _create_task(client)
+    _create_task(client)
+
+    resp = client.get("/tasks/count")
+
+    assert resp.status_code == 200
+    assert resp.json() == {"count": 2}
