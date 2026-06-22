@@ -3,6 +3,7 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from aplicacion.base_de_datos import get_db
@@ -17,6 +18,20 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 @router.get("/", response_model=List[TaskResponse])
 def list_tasks(db: Session = Depends(get_db)):
     return db.query(Task).all()
+
+
+@router.get("/count")
+def count_tasks(db: Session = Depends(get_db)):
+    """Devuelve el número total de tareas almacenadas.
+
+    Args:
+        db: Sesión de base de datos inyectada por FastAPI.
+
+    Returns:
+        Diccionario con la clave ``count`` y el total de tareas.
+    """
+    total = db.query(func.count(Task.id)).scalar()
+    return {"count": total}
 
 
 # Devuelve una tarea por su identificador; 404 si no existe
