@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from aplicacion.modelos import TaskStatus
 
@@ -22,6 +22,14 @@ class TaskUpdate(BaseModel):
     description: Optional[str] = None
     categoria: Optional[str] = None
     status: Optional[TaskStatus] = None
+
+    @field_validator("title")
+    @classmethod
+    def title_min_length(cls, value: str | None) -> str | None:
+        """Rechaza títulos con menos de 3 caracteres."""
+        if value is not None and len(value) < 3:
+            raise ValueError("Title must be at least 3 characters long")
+        return value
 
 
 # Esquema de respuesta que devuelve la API; incluye los campos generados por la BD
