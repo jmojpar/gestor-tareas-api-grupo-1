@@ -13,10 +13,13 @@ from aplicacion.modelos import Task, TaskStatus
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
-# Devuelve la lista completa de tareas almacenadas
+# Devuelve la lista de tareas almacenadas, opcionalmente limitada
 @router.get("/", response_model=List[TaskResponse])
-def list_tasks(db: Session = Depends(get_db)):
-    return db.query(Task).all()
+def list_tasks(limit: int | None = None, db: Session = Depends(get_db)):
+    query = db.query(Task)
+    if limit is not None:
+        query = query.limit(limit)
+    return query.all()
 
 
 # Devuelve una tarea por su identificador; 404 si no existe
